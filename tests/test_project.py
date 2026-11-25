@@ -22,11 +22,10 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(expected, {int(x, 16) for x in project.CONFIG["required_icons"]})
 
     def test_source_lock(self):
-        self.assertEqual(set(project.LOCK), {"sarasa", "patcher", "symbols"})
+        self.assertEqual(set(project.LOCK), {"sarasa", "symbols"})
         for spec in project.LOCK.values():
             self.assertRegex(spec["sha256"], r"^[0-9a-f]{64}$")
             self.assertIn(spec["archive"], spec["url"])
-        self.assertEqual(project.LOCK["patcher"]["version"], project.LOCK["symbols"]["version"])
 
     def test_name_normalization(self):
         self.assertEqual(project.normalized("Sarasa Fixed J Bold Italic"),

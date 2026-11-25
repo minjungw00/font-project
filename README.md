@@ -13,23 +13,25 @@
 
 ## 상태
 
-초기 개발 환경입니다. 설치 가능한 최종 글꼴이나 공개 릴리스는 아직 없습니다. 전체 아이콘이 65,535 글리프 제한 내에 들어가는지 실측하고, 필요한 경우 명시적으로 서브세팅 정책을 결정해야 합니다.
+네 스타일의 개발용 TTF를 로컬에서 빌드할 수 있습니다. 기존 문자와 이체자 시퀀스(IVS)를 유지하면서 고정 버전의 Nerd Fonts 아이콘을 OpenType의 65,535개 글리프 한도 안에 통합합니다. Windows 앱별 렌더링 검증과 공개 릴리스 준비가 남아 있습니다.
 
 ## 시작하기 (Ubuntu / WSL)
 
 ```bash
 sudo apt update
-sudo apt install -y python3 python3-venv fontforge python3-fontforge p7zip-full libharfbuzz-bin
+sudo apt install -y python3 python3-venv p7zip-full libharfbuzz-bin
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python scripts/project.py fetch
 python scripts/project.py inspect
 python -m unittest discover -s tests -v
-python scripts/project.py build --style Regular
+for style in Regular Bold Italic 'Bold Italic'; do
+    python scripts/project.py build --style "$style" || break
+done
 ```
 
-기본 빌드는 잠긴 버전의 Sarasa 및 Nerd Fonts 공식 패처를 사용합니다. 원본 글꼴과 아이콘 수를 검사하고 전체 패치의 용량·너비·윤곽 검증에 실패하면 배포 가능한 결과물을 생성하지 않습니다. 다운로드한 원본, 임시 빌드, 출력 TTF는 Git에 커밋하지 않습니다. 빌드 검증 통과 시 dist/에 개발용 글꼴을 생성합니다. 전체 패치가 실패하면 docs/DESIGN.md의 용량 확보 및 아이콘 보정 과제를 진행합니다.
+빌드는 고정된 Sarasa Fixed J와 Symbols Nerd Font Mono를 사용합니다. fontTools로 원본의 중복 글리프와 미참조 글리프를 정리하고, 추가 아이콘의 윤곽을 셀에 맞춰 통합합니다. 원본 자형·메트릭·IVS·OpenType 조판 정보와 아이콘을 검증한 뒤 `dist/`에 개발용 TTF를 생성합니다. 개별 출력은 `python scripts/project.py verify --style Regular dist/fontprojectmono-Regular.ttf`로 다시 검사할 수 있습니다.
 
 `Font Project Mono`는 개발용 임시 패밀리 이름입니다. 최종 이름과 라이선스 고지는 릴리스 전에 확정합니다.
 

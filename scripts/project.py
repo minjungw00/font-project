@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pinned inputs, experimental full patch, and fail-closed font audit."""
+"""Build and audit a Sarasa-based TrueType font with Nerd Fonts icons."""
 import argparse
 import hashlib
 import json
@@ -12,6 +12,13 @@ import zipfile
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
+
+if __package__:
+    from . import font_audit, icons, optimize
+else:
+    import font_audit
+    import icons
+    import optimize
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / "config/sources.json").read_text(encoding="utf-8"))
@@ -104,10 +111,6 @@ def symbols_font():
     return one((VENDOR / "symbols").rglob("SymbolsNerdFontMono-Regular.ttf"), "Symbols Nerd Font Mono")
 
 
-def patcher():
-    return one((VENDOR / "patcher").rglob("font-patcher"), "Nerd Fonts font-patcher")
-
-
 def is_pua(cp):
     return 0xE000 <= cp <= 0xF8FF or 0xF0000 <= cp <= 0xFFFFD or 0x100000 <= cp <= 0x10FFFD
 
@@ -125,8 +128,7 @@ def icon_set(font):
 
 
 def uv_keys(font):
-    return {(cp, selector) for t in font["cmap"].tables if t.format == 14
-            for selector, entries in t.uvsDict.items() for cp, _ in entries}
+    return set(font_audit.variation_mappings(font))
 
 
 def width(font, cp):
@@ -134,34 +136,34 @@ def width(font, cp):
     return None if name is None else font["hmtx"].metrics[name][0]
 
 
-def codepoints(cps):
-    return " ".join(f"U+{cp:04X}" for cp in sorted(cps)[:12])
-
-
 def inspect(style):
-    with TTFont(source_font(style)) as base, TTFont(symbols_font()) as donor:
+    with TTFont(source_font(style), recalcBBoxes=False) as base, TTFont(symbols_font()) as donor:
         existing = set(cmap(base))
-        icons = icon_set(donor)
+        expected = icon_set(donor)
         count = base["maxp"].numGlyphs
-        missing = icons - existing
+        missing = expected - existing
+        optimize.compact(base)
+        compacted = len(base.getGlyphOrder())
         print(json.dumps({
             "style": style,
             "source_glyphs": count,
             "source_codepoints": len(existing),
             "source_ivs": len(uv_keys(base)),
-            "glyph_slots_remaining": MAX_GLYPHS - count,
+            "compacted_source_glyphs": compacted,
+            "glyph_slots_reclaimed": count - compacted,
             "source_halfwidth_units": width(base, ord("A")),
             "source_fullwidth_units": width(base, ord("한")),
             "source_hangul_syllables": sum(cp in existing for cp in range(0xAC00, 0xD7A4)),
-            "donor_icon_codepoints": len(icons),
-            "donor_material_design_codepoints": sum(is_mdi(cp) for cp in icons),
+            "donor_icon_codepoints": len(expected),
+            "donor_material_design_codepoints": sum(is_mdi(cp) for cp in expected),
             "new_icon_codepoints": len(missing),
             "distinct_donor_glyphs_for_new_icons": len({cmap(donor)[cp] for cp in missing}),
-            "note": "The final glyph count depends on actual patching, duplicates and auxiliary glyphs."
+            "combined_glyphs": compacted + len(missing),
+            "glyph_slots_remaining_after_merge": MAX_GLYPHS - compacted - len(missing),
         }, ensure_ascii=False, indent=2))
 
 
-def audit(base, result, donor):
+def audit(base, result, donor, expected_layout):
     errors = []
     original, actual = cmap(base), cmap(result)
     expected = icon_set(donor)
@@ -171,17 +173,12 @@ def audit(base, result, donor):
     if not cell or base["head"].unitsPerEm != result["head"].unitsPerEm:
         errors.append("Invalid cell or changed unitsPerEm")
         return errors
+    if "glyf" not in result:
+        errors.append("Expected static TrueType glyf outlines")
+        return errors
     if result["maxp"].numGlyphs > MAX_GLYPHS:
         errors.append("OpenType glyph limit exceeded")
-    missing = set(original) - set(actual)
-    if missing:
-        errors.append(f"Original codepoints lost ({len(missing)}): {codepoints(missing)}")
-    lost_ivs = uv_keys(base) - uv_keys(result)
-    if lost_ivs:
-        errors.append(f"Original IVS mappings lost: {len(lost_ivs)}")
-    changed = {cp for cp in original.keys() & actual.keys() if width(base, cp) != width(result, cp)}
-    if changed:
-        errors.append(f"Original advances changed ({len(changed)}): {codepoints(changed)}")
+    errors.extend(font_audit.audit_source(base, result, expected_layout))
     missing_hangul = set(range(0xAC00, 0xD7A4)) - set(actual)
     if missing_hangul:
         errors.append(f"Hangul syllables missing: {len(missing_hangul)}")
@@ -191,31 +188,41 @@ def audit(base, result, donor):
                 errors.append(f"Unexpected advance for U+{ord(ch):04X}: expected {units * cell}")
     absent = required - set(actual)
     if absent:
-        errors.append(f"Expected icon codepoints missing ({len(absent)}): {codepoints(absent)}")
-    if "glyf" not in result:
-        errors.append("Expected static TrueType glyf outlines")
-        return errors
+        errors.append(f"Expected icon codepoints missing ({len(absent)}): {font_audit.format_codepoints(absent)}")
     glyf = result["glyf"]
-    bad_width, overhang, empty = set(), set(), set()
-    # A non-PUA IEC symbol already present in Sarasa is not replaced by the patcher.
-    # Preserve the original rather than silently forcing its width.
-    for cp in required & set(actual):
-        if cp in original and not is_pua(cp):
-            continue
-        name = actual[cp]
-        if width(result, cp) != cell:
+    added = expected - original.keys()
+    height, origin = icons.vertical_cell(base)
+    vertical = result["vmtx"].metrics if "vmtx" in result else {}
+    bad_width, bad_height, overhang = set(), set(), set()
+    incorrect, cmap_mismatch = set(), set()
+    for table in optimize.unicode_tables(result):
+        if table.format in (4, 12):
+            cmap_mismatch.update(cp for cp in added if (cp < 0xFFFF or table.format == 12)
+                                 and table.cmap.get(cp) != actual.get(cp))
+    # Existing Sarasa icons are covered by source preservation checks.
+    for cp in added & actual.keys():
+        glyph = glyf[actual[cp]]
+        advance, left = result["hmtx"].metrics[actual[cp]]
+        if advance != cell:
             bad_width.add(cp)
-        g = glyf[name]
-        g.recalcBounds(glyf)
-        if not hasattr(g, "xMin") or (g.xMin == g.xMax and g.yMin == g.yMax):
-            empty.add(cp)
-            continue
-        lsb = result["hmtx"].metrics[name][1]
-        if lsb < 0 or lsb + g.xMax - g.xMin > cell:
-            overhang.add(cp)
-    for label, cps in [("Icon advance mismatch", bad_width), ("Icon overhang", overhang), ("Empty icon", empty)]:
+        if vertical.get(actual[cp]) != (height, origin - getattr(glyph, "yMax", 0)):
+            bad_height.add(cp)
+        if glyph.numberOfContours:
+            limit = icons.overhang_limit(cp, cell)
+            right = left + glyph.xMax - glyph.xMin
+            if left < -limit or right > cell + limit:
+                overhang.add(cp)
+        fitted = icons.icon_outline(base, donor, cp, cell)
+        if (font_audit.outline_data(glyph) != font_audit.outline_data(fitted)
+                or left != getattr(fitted, "xMin", 0)):
+            incorrect.add(cp)
+    for label, cps in [
+        ("Icon advance mismatch", bad_width), ("Icon vertical metrics mismatch", bad_height),
+        ("Icon overhang", overhang), ("Icon differs from donor fit", incorrect),
+        ("Icon mappings disagree across Unicode cmaps", cmap_mismatch),
+    ]:
         if cps:
-            errors.append(f"{label} ({len(cps)}): {codepoints(cps)}")
+            errors.append(f"{label} ({len(cps)}): {font_audit.format_codepoints(cps)}")
     return errors
 
 
@@ -226,7 +233,7 @@ def shape_check(path):
     features = "-liga,-clig,-dlig,-hlig,-calt,-rclt,-rlig"
     for sample in CONFIG["shape_samples"]:
         def shape(extra):
-            cmd = ["hb-shape", "--output-format=json", "--no-glyph-names", *extra, str(path), sample]
+            cmd = ["hb-shape", "--output-format=json", "--no-glyph-names", *extra, "--", str(path), sample]
             return json.loads(subprocess.check_output(cmd, text=True))
         normal = shape([])
         disabled = shape(["--features=" + features])
@@ -235,20 +242,30 @@ def shape_check(path):
     return errors
 
 
-def verify(style, output):
-    with TTFont(source_font(style)) as base, TTFont(output) as result, TTFont(symbols_font()) as donor:
-        print(f"Result: {result['maxp'].numGlyphs} glyphs")
+def verify(style, output, expected_layout=None):
+    base_path = source_font(style)
+    if expected_layout is None:
+        with TTFont(base_path, recalcBBoxes=False) as compacted:
+            optimize.compact(compacted)
+            expected_layout = font_audit.layout_data(compacted)
+    with TTFont(base_path) as base, TTFont(output) as result, TTFont(symbols_font()) as donor:
+        count = result["maxp"].numGlyphs
+        print(f"Result: {count} glyphs, {MAX_GLYPHS - count} slots remaining")
         print(f"Family: {result['name'].getBestFamilyName()}")
-        errors = audit(base, result, donor)
+        errors = audit(base, result, donor, expected_layout)
         if result["name"].getBestFamilyName() != CONFIG["family"]:
             errors.append("Unexpected font family name")
-    errors.extend(shape_check(output))
+        if result["name"].getBestSubFamilyName() != style:
+            errors.append("Unexpected font style name")
+        errors.extend(shape_check(output))
+        if shutil.which("hb-shape") and "glyf" in result:
+            errors.extend(font_audit.compare_shaping(base_path, output, base, result, CONFIG["shape_samples"]))
     if errors:
         raise RuntimeError("Font audit failed:\n- " + "\n- ".join(errors))
-    print("PASS: structural checks and representative coding strings")
+    print("PASS: source outlines, metrics, IVS, layout, icon coverage and representative shaping")
 
 
-def rename_font(base_path, input_path, output_path, style):
+def rename_font(font, style):
     family = CONFIG["family"]
     version = CONFIG["version"]
     full = f"{family} {style}"
@@ -256,48 +273,39 @@ def rename_font(base_path, input_path, output_path, style):
     replacements = {1: family, 2: style, 3: f"{ps}-{version}", 4: full,
                     5: f"Version {version}", 6: ps, 16: family, 17: style,
                     18: full, 21: family, 22: style}
-    with TTFont(input_path, recalcTimestamp=False) as out, TTFont(base_path) as base:
-        name = out["name"]
-        for record in list(name.names):
-            if record.nameID in replacements:
-                name.setName(replacements[record.nameID], record.nameID,
-                             record.platformID, record.platEncID, record.langID)
-        for name_id, value in replacements.items():
-            name.setName(value, name_id, 3, 1, 0x409)
-        # Restore original copyright and license records where they were omitted or modified.
-        for record in base["name"].names:
-            if record.nameID in (0, 13, 14):
-                name.setName(record.toUnicode(), record.nameID,
-                             record.platformID, record.platEncID, record.langID)
-        if "DSIG" in out:
-            del out["DSIG"]
-        out.save(output_path)
+    name = font["name"]
+    for record in list(name.names):
+        if record.nameID in replacements:
+            name.setName(replacements[record.nameID], record.nameID,
+                         record.platformID, record.platEncID, record.langID)
+    for name_id, value in replacements.items():
+        name.setName(value, name_id, 3, 1, 0x409)
+    if "DSIG" in font:
+        del font["DSIG"]
 
 
 def build(style):
-    base = source_font(style)
-    inspect(style)
+    base_path = source_font(style)
     BUILD.mkdir(exist_ok=True)
     DIST.mkdir(exist_ok=True)
     final = DIST / (normalized(CONFIG["family"]) + "-" + style.replace(" ", "") + ".ttf")
     if final.exists():
         raise RuntimeError(f"Move existing result before rebuilding: {final}")
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
-        stage = Path(tmp)
-        raw_dir = stage / "patched"
-        raw_dir.mkdir()
-        script = patcher()
-        subprocess.run([
-            "fontforge", "-lang=py", "-script", str(script), str(base),
-            "--complete", "--single-width-glyphs", "--careful", "--no-progressbars",
-            "--extension", "ttf", "--outputdir", str(raw_dir),
-            "--name", f"{CONFIG['family']} {style}"
-        ], cwd=script.parent, check=True)
-        raw = one(raw_dir.rglob("*.ttf"), "patched TTF")
-        candidate = stage / "candidate.ttf"
-        rename_font(base, raw, candidate, style)
-        verify(style, candidate)
-        candidate.replace(final)
+        candidate = Path(tmp) / "candidate.ttf"
+        with TTFont(base_path, recalcBBoxes=False, recalcTimestamp=False) as font, TTFont(symbols_font()) as donor:
+            original_count = len(font.getGlyphOrder())
+            optimize.compact(font)
+            print(f"{style}: reclaimed {original_count - len(font.getGlyphOrder())} glyph slots")
+            layout = font_audit.layout_data(font)
+            icons.append_icons(font, donor, icon_set(donor) - cmap(font).keys(), width(font, ord("A")), MAX_GLYPHS)
+            rename_font(font, style)
+            font.save(candidate)
+        verify(style, candidate, layout)
+        try:
+            final.hardlink_to(candidate)
+        except FileExistsError as error:
+            raise RuntimeError(f"Move existing result before rebuilding: {final}") from error
         print(f"Verified development font: {final}")
 
 

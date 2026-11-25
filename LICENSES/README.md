@@ -13,7 +13,6 @@
 | 구성 요소 | upstream 명시 라이선스 |
 |---|---|
 | Sarasa / Iosevka / Source Han Sans | OFL 1.1 |
-| Nerd Fonts 패처 코드 | MIT |
 | Material Design Icons | Apache 2.0 (브랜드·로고 예외 확인) |
 | Font Awesome, Codicons | CC BY 4.0 |
 | Font Awesome Extension, Devicons, Octicons, IEC Power Symbols, Seti, Powerline Extra | MIT |
