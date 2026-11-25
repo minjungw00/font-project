@@ -1,19 +1,17 @@
 # font-project
 
-한국어·일본어·영어를 위한 독립 고정폭 Nerd Font 개발 프로젝트입니다. 최종 글꼴 이름은 아직 결정하지 않았습니다.
+`Font Project Mono`는 한국어·일본어·영어가 섞인 코드와 터미널 텍스트를 위한 오픈소스 고정폭 글꼴입니다. Iosevka와 Source Han Sans를 조합한 Sarasa Fixed J를 바탕으로, 다국어 문자와 Nerd Fonts 아이콘을 한 패밀리에서 제공합니다.
 
-## 설계 목표
+## 글꼴 사양
 
-- Sarasa Fixed J (Iosevka + Source Han Sans) 기반, CJK 자형의 비례와 일본식 기본 한자 자형 보존
-- 영문 반각 / CJK 전각 1:2, 코딩 리가처 제외, 반각 em dash
-- Material Design Icons를 포함한 Nerd Fonts 아이콘 전체 지원 목표
-- 추가 아이콘의 advance width는 반각 1칸, 실제 윤곽도 셀을 넘지 않도록 검증
-- Windows Terminal, VS Code, Chrome, 메모장 등에서 단일 TTF 패밀리로 사용
-- 기존 한글·가나·한자 및 IVS(이체자 시퀀스)를 자동으로 삭제하지 않음
+- 영문과 전각 문자의 진행 폭은 각각 한 셀과 두 셀입니다. em dash는 한 셀이며, 코딩 연산자는 개별 문자로 표시됩니다.
+- 한글·가나·한자와 이체자 시퀀스(IVS)를 지원하며, 기본 한자에는 일본식 자형을 사용합니다.
+- Material Design Icons를 포함한 Nerd Fonts 아이콘을 제공합니다. 추가 아이콘의 진행 폭은 한 셀이며, 일반 아이콘의 윤곽은 셀 안에 맞춥니다. Powerline과 진행률 막대는 인접 셀과의 연결을 고려해 배치합니다.
+- Regular, Bold, Italic, Bold Italic 네 스타일로 구성됩니다.
 
-## 상태
+## 개발 상태
 
-네 스타일의 개발용 TTF를 로컬에서 빌드할 수 있습니다. 기존 문자와 이체자 시퀀스(IVS)를 유지하면서 고정 버전의 Nerd Fonts 아이콘을 OpenType의 65,535개 글리프 한도 안에 통합합니다. Windows 앱별 렌더링 검증과 공개 릴리스 준비가 남아 있습니다.
+`Font Project Mono`는 임시 패밀리 이름이며, 개발용 TTF는 아래 방법으로 빌드할 수 있습니다. Windows Terminal, VS Code, Chrome, 메모장의 렌더링 검증과 공개 릴리스 준비가 남아 있습니다.
 
 ## 시작하기 (Ubuntu / WSL)
 
@@ -32,8 +30,6 @@ done
 ```
 
 빌드는 고정된 Sarasa Fixed J와 Symbols Nerd Font Mono를 사용합니다. fontTools로 원본의 중복 글리프와 미참조 글리프를 정리하고, 추가 아이콘의 윤곽을 셀에 맞춰 통합합니다. 원본 자형·메트릭·IVS·OpenType 조판 정보와 아이콘을 검증한 뒤 `dist/`에 개발용 TTF를 생성합니다. 개별 출력은 `python scripts/project.py verify --style Regular dist/fontprojectmono-Regular.ttf`로 다시 검사할 수 있습니다.
-
-`Font Project Mono`는 개발용 임시 패밀리 이름입니다. 최종 이름과 라이선스 고지는 릴리스 전에 확정합니다.
 
 - [설계 및 작업 순서](docs/DESIGN.md)
 - [고정된 upstream 입력](config/sources.json)
