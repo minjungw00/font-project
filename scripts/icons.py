@@ -9,6 +9,7 @@ else:
     from optimize import unicode_tables
 
 BLANK_CODEPOINT = 0xEC03
+SIDE_MARGIN_FRACTIONS = {0xF252: 0.05}  # Hourglass beside italic letters.
 
 
 def is_blank(donor, codepoint):
@@ -26,7 +27,7 @@ def overhang_limit(codepoint, cell):
     return cell // 16 if connector(codepoint) else 0
 
 
-def _row(font):
+def row_bounds(font):
     os2 = font["OS/2"]
     return os2.sTypoDescender, os2.sTypoAscender
 
@@ -50,17 +51,26 @@ def icon_outline(base, donor, codepoint, cell):
     if x_min == x_max or y_min == y_max:
         raise RuntimeError(f"Degenerate donor icon U+{codepoint:04X}")
 
-    bottom, top = _row(base)
+    bottom, top = row_bounds(base)
     if connector(codepoint):
         advance, bearing = donor["hmtx"].metrics[name]
-        donor_bottom, donor_top = _row(donor)
+        donor_bottom, donor_top = row_bounds(donor)
+        # Allow for pixel rounding at the edges where the donor overhangs.
+        inset = otRound(base["head"].unitsPerEm / 128)
+        if y_min < donor_bottom:
+            donor_bottom = y_min
+            bottom += inset
+        if y_max > donor_top:
+            donor_top = y_max
+            top -= inset
         sx = cell / advance
         sy = (top - bottom) / (donor_top - donor_bottom)
         dx = (bearing - x_min) * sx
         dy = bottom - donor_bottom * sy
     else:
+        inset = cell * SIDE_MARGIN_FRACTIONS.get(codepoint, 0)
         scale = min(base["head"].unitsPerEm / donor["head"].unitsPerEm,
-                    cell / (x_max - x_min), (top - bottom) / (y_max - y_min))
+                    (cell - 2 * inset) / (x_max - x_min), (top - bottom) / (y_max - y_min))
         sx = sy = scale
         dx = (cell - (x_min + x_max) * scale) / 2
         dy = (bottom + top - (y_min + y_max) * scale) / 2

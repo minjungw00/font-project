@@ -192,9 +192,10 @@ def audit(base, result, donor, expected_layout):
     glyf = result["glyf"]
     added = expected - original.keys()
     height, origin = icons.vertical_cell(base)
+    row_bottom, row_top = icons.row_bounds(base)
     vertical = result["vmtx"].metrics if "vmtx" in result else {}
     bad_width, bad_height, overhang = set(), set(), set()
-    incorrect, cmap_mismatch = set(), set()
+    vertical_overhang, incorrect, cmap_mismatch = set(), set(), set()
     for table in optimize.unicode_tables(result):
         if table.format in (4, 12):
             cmap_mismatch.update(cp for cp in added if (cp < 0xFFFF or table.format == 12)
@@ -212,13 +213,16 @@ def audit(base, result, donor, expected_layout):
             right = left + glyph.xMax - glyph.xMin
             if left < -limit or right > cell + limit:
                 overhang.add(cp)
+            if glyph.yMin < row_bottom or glyph.yMax > row_top:
+                vertical_overhang.add(cp)
         fitted = icons.icon_outline(base, donor, cp, cell)
         if (font_audit.outline_data(glyph) != font_audit.outline_data(fitted)
                 or left != getattr(fitted, "xMin", 0)):
             incorrect.add(cp)
     for label, cps in [
         ("Icon advance mismatch", bad_width), ("Icon vertical metrics mismatch", bad_height),
-        ("Icon overhang", overhang), ("Icon differs from donor fit", incorrect),
+        ("Icon overhang", overhang), ("Icon outside typographic row", vertical_overhang),
+        ("Icon differs from donor fit", incorrect),
         ("Icon mappings disagree across Unicode cmaps", cmap_mismatch),
     ]:
         if cps:

@@ -123,8 +123,25 @@ class IconTests(unittest.TestCase):
                              {"separator": rectangle(-100, -400, 2048, 1600)}, upm=2048, advance=2048)
         glyph = icons.icon_outline(base, donor, 0xE0C0, 500)
         self.assertEqual((glyph.xMin, glyph.xMax), (-24, 500))
+        self.assertEqual((glyph.yMin, glyph.yMax), (-195, 781))
         self.assertLessEqual(-glyph.xMin, icons.overhang_limit(0xE0C0, 500))
         self.assertEqual(icons.overhang_limit(0xE001, 500), 0)
+
+    def test_connector_fits_vertical_overshoot_and_keeps_its_horizontal_join(self):
+        base = fixture_font({}, {})
+        donor = fixture_font({0xE0C0: "separator"},
+                             {"separator": rectangle(-103, -421, 2047, 1687)}, upm=2048, advance=2048)
+        glyph = icons.icon_outline(base, donor, 0xE0C0, 500)
+        self.assertEqual((glyph.xMin, glyph.xMax), (-25, 500))
+        self.assertEqual((glyph.yMin, glyph.yMax), (-192, 792))
+
+    def test_hourglass_leaves_clearance_on_both_sides(self):
+        base = fixture_font({}, {})
+        donor = fixture_font({0xF252: "hourglass"},
+                             {"hourglass": rectangle(0, 0, 2048, 2048)}, upm=2048, advance=2048)
+        glyph = icons.icon_outline(base, donor, 0xF252, 500)
+        self.assertEqual((glyph.xMin, glyph.xMax), (25, 475))
+        self.assertEqual((glyph.yMin, glyph.yMax), (75, 525))
 
     def test_only_confirmed_codicon_can_be_blank(self):
         base = fixture_font({}, {})

@@ -11,7 +11,7 @@
 
 ## 개발 상태
 
-`Font Project Mono`는 임시 패밀리 이름이며, 개발용 TTF는 아래 방법으로 빌드할 수 있습니다. Windows Terminal, VS Code, Chrome, 메모장의 렌더링 검증과 공개 릴리스 준비가 남아 있습니다.
+`Font Project Mono`는 임시 패밀리 이름입니다. 개발용 TTF로 Windows Terminal, VS Code, Chrome, Windows 메모장에서 대표 예문의 렌더링을 확인했습니다. 공개 릴리스 준비가 남아 있습니다. [알려진 애플리케이션 호환성 제한](docs/DESIGN.md#알려진-애플리케이션-호환성-제한)
 
 ## 시작하기 (Ubuntu / WSL)
 
