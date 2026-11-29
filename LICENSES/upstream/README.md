@@ -1,6 +1,6 @@
-# 검수 묶음에 포함된 출처 자료
+# 아이콘 출처와 동봉 고지
 
-아이콘 공급원은 Nerd Fonts v3.5.1의 `SymbolsNerdFontMono-Regular.ttf`입니다. 검수 ZIP의 `sources.json`에 배포 ZIP의 버전·URL·SHA-256이 있습니다. `NerdFonts-`로 시작하는 파일은 해당 태그의 고지와 출처 문서에서 가져왔습니다. 표에는 바이너리 대조로 확인한 버전과 원저자 고지를 함께 기록합니다. [Nerd Fonts v3.5.1 아이콘 원본](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/src/glyphs) · [Nerd Fonts 출처 표 사본](NerdFonts-Glyph-Sources.md) · [라이선스 감사 사본](NerdFonts-License-Audit.md)
+아이콘 공급원은 Nerd Fonts v3.5.1의 `SymbolsNerdFontMono-Regular.ttf`입니다. Munsa Mono 배포 ZIP의 `sources.json`에서 공급 아카이브의 버전·URL·SHA-256을 확인할 수 있습니다. `NerdFonts-`로 시작하는 파일은 해당 태그의 고지와 출처 문서에서 가져왔습니다. [Nerd Fonts v3.5.1 아이콘 원본](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/src/glyphs) · [Nerd Fonts 출처 표 사본](NerdFonts-Glyph-Sources.md) · [라이선스 감사 사본](NerdFonts-License-Audit.md)
 
 | 구성 요소 | 버전 또는 출처 | 동봉 고지 |
 | --- | --- | --- |
