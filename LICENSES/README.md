@@ -2,6 +2,8 @@
 
 Sarasa Gothic v1.0.43의 OFL 1.1 원문과 저작권 고지를 동봉합니다. Sarasa가 계승한 예약 글꼴 이름은 `Source`입니다. [동봉 라이선스](Sarasa-OFL.txt) · [Sarasa 원문](https://github.com/be5invis/Sarasa-Gothic/blob/v1.0.43/LICENSE)
 
+Munsa Mono 0.0.2부터 배포 ZIP의 `LICENSES/OFL.txt`와 TTF의 라이선스 정보에 Munsa의 저작권과 예약 글꼴 이름 `Munsa`를 명시합니다. 이 고지에는 기반 글꼴의 저작권과 `Source` 예약 이름도 포함됩니다. [OFL 예약 이름 지침](https://openfontlicense.org/ofl-faq/)
+
 배포 ZIP에는 SymbolsOnly의 MIT 고지(`LICENSES/NerdFonts-SymbolsOnly-MIT.txt`)와 아이콘 세트별 고지가 들어 있습니다. 아이콘의 원저자, 공급 버전, 라이선스 원문과 바이너리 대조 결과를 기록했습니다. [아이콘 출처와 동봉 고지](upstream/README.md) · [Nerd Fonts v3.5.1 라이선스 감사](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/license-audit.md)
 
 ## 변경 및 저작자 고지

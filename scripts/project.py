@@ -11,6 +11,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from fontTools.misc.fixedTools import floatToFixedToFloat
 from fontTools.ttLib import TTFont
 
 if __package__:
@@ -28,8 +29,16 @@ VENDOR = ROOT / "vendor"
 CACHE = ROOT / ".cache"
 BUILD = ROOT / "build"
 DIST = ROOT / "dist"
+SARASA_LICENSE = ROOT / "LICENSES/Sarasa-OFL.txt"
+FONT_NOTICE = f'{CONFIG["font_copyright"]}, with Reserved Font Name "{CONFIG["reserved_font_name"]}".'
+FONT_REVISION = floatToFixedToFloat(float(CONFIG["font_revision"]), 16)
+FONT_VERSION_STRING = f"Version {CONFIG['font_revision']}"
 MAX_GLYPHS = CONFIG["max_glyphs"]
 IEC = {0x23FB, 0x23FC, 0x23FD, 0x23FE, 0x2B58}
+
+
+def font_license():
+    return FONT_NOTICE + "\n" + SARASA_LICENSE.read_text(encoding="utf-8")
 
 
 def digest(path):
@@ -258,7 +267,21 @@ def shape_check(path):
     return errors
 
 
-def verify(style, output, expected_layout=None):
+def current_metadata_errors(font):
+    names = font["name"]
+    errors = []
+    if names.getDebugName(5) != FONT_VERSION_STRING:
+        errors.append("Unexpected OpenType version string")
+    if font["head"].fontRevision != FONT_REVISION:
+        errors.append("Unexpected TrueType font revision")
+    if FONT_NOTICE not in (names.getDebugName(0) or ""):
+        errors.append("Missing Munsa copyright and reserved font name notice")
+    if names.getDebugName(13) != font_license():
+        errors.append("Embedded font license differs from the package license")
+    return errors
+
+
+def verify(style, output, expected_layout=None, *, require_current=False):
     base_path = source_font(style)
     if expected_layout is None:
         with TTFont(base_path, recalcBBoxes=False) as compacted:
@@ -271,10 +294,14 @@ def verify(style, output, expected_layout=None):
         # Apply the same normalization to the in-memory source used for exact comparisons.
         truetype.normalize_overlaps(base)
         errors = audit(base, result, donor, expected_layout)
-        if result["name"].getBestFamilyName() != CONFIG["family"]:
+        names = result["name"]
+        if names.getBestFamilyName() != CONFIG["family"]:
             errors.append("Unexpected font family name")
-        if result["name"].getBestSubFamilyName() != style:
+        if names.getBestSubFamilyName() != style:
             errors.append("Unexpected font style name")
+        identifier = names.getDebugName(3) or ""
+        if require_current or identifier.endswith(f"-{CONFIG['version']}"):
+            errors.extend(current_metadata_errors(result))
         errors.extend(shape_check(output))
         if shutil.which("hb-shape") and "glyf" in result:
             errors.extend(font_audit.compare_shaping(base_path, output, base, result, CONFIG["shape_samples"]))
@@ -283,21 +310,28 @@ def verify(style, output, expected_layout=None):
     print("PASS: source text outlines and metrics, IVS, layout, icon coverage, overlap flags and representative shaping")
 
 
-def rename_font(font, style):
+def set_font_metadata(font, style):
     family = CONFIG["family"]
     version = CONFIG["version"]
     full = f"{family} {style}"
     ps = re.sub(r"[^A-Za-z0-9-]", "", family) + "-" + style.replace(" ", "")
     replacements = {1: family, 2: style, 3: f"{ps}-{version}", 4: full,
-                    5: f"Version {version}", 6: ps, 16: family, 17: style,
-                    18: full, 21: family, 22: style}
+                    5: FONT_VERSION_STRING, 6: ps, 13: font_license(),
+                    14: "https://openfontlicense.org/open-font-license-official-text/",
+                    16: family, 17: style, 18: full, 21: family, 22: style}
     name = font["name"]
     for record in list(name.names):
-        if record.nameID in replacements:
+        if record.nameID == 0:
+            name.setName(record.toUnicode() + "\n" + FONT_NOTICE, 0,
+                         record.platformID, record.platEncID, record.langID)
+        elif record.nameID in replacements:
             name.setName(replacements[record.nameID], record.nameID,
                          record.platformID, record.platEncID, record.langID)
+    if name.getName(0, 3, 1, 0x409) is None:
+        name.setName(FONT_NOTICE, 0, 3, 1, 0x409)
     for name_id, value in replacements.items():
         name.setName(value, name_id, 3, 1, 0x409)
+    font["head"].fontRevision = FONT_REVISION
     if "DSIG" in font:
         del font["DSIG"]
 
@@ -320,9 +354,9 @@ def build(style):
             icons.append_icons(font, donor, fitted_icons, width(font, ord("A")), MAX_GLYPHS)
             corrected = truetype.normalize_overlaps(font)
             print(f"{style}: normalized OVERLAP_SIMPLE in {corrected} glyphs")
-            rename_font(font, style)
+            set_font_metadata(font, style)
             font.save(candidate)
-        verify(style, candidate, layout)
+        verify(style, candidate, layout, require_current=True)
         try:
             final.hardlink_to(candidate)
         except FileExistsError as error:

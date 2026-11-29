@@ -1,6 +1,9 @@
 {
   "family": "Munsa Mono",
-  "version": "0.0.1",
+  "version": "0.0.2",
+  "font_revision": "34.091",
+  "font_copyright": "Copyright (c) 2026 minjungw00",
+  "reserved_font_name": "Munsa",
   "max_glyphs": 65535,
   "styles": [
     "Regular",

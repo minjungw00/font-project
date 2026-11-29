@@ -4,6 +4,8 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from fontTools.ttLib import TTFont, newTable
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import package_preview, project
 
@@ -32,6 +34,42 @@ class ProjectTests(unittest.TestCase):
     def test_name_normalization(self):
         self.assertEqual(project.normalized("Sarasa Fixed J Bold Italic"),
                          project.normalized("SarasaFixedJ-BoldItalic"))
+
+    def test_font_metadata_adds_reserved_name_and_preserves_copyright(self):
+        font = TTFont()
+        font["name"] = newTable("name")
+        font["head"] = newTable("head")
+        names = font["name"]
+        names.setName("Original copyright", 0, 3, 1, 0x409)
+        names.setName("原著作者の著作権表示", 0, 3, 1, 0x411)
+
+        project.set_font_metadata(font, "Regular")
+
+        self.assertEqual(names.getBestFamilyName(), "Munsa Mono")
+        self.assertEqual(names.getDebugName(0), "Original copyright\n" + project.FONT_NOTICE)
+        self.assertEqual(names.getName(0, 3, 1, 0x411).toUnicode(),
+                         "原著作者の著作権表示\n" + project.FONT_NOTICE)
+        notice, upstream_text = names.getDebugName(13).split("\n", 1)
+        self.assertEqual(notice, 'Copyright (c) 2026 minjungw00, with Reserved Font Name "Munsa".')
+        self.assertEqual(upstream_text, project.SARASA_LICENSE.read_text(encoding="utf-8"))
+        self.assertIn("Reserved Font Name 'Source'", upstream_text)
+
+    def test_font_version_metadata_distinguishes_the_previous_release(self):
+        font = TTFont()
+        font["name"] = newTable("name")
+        font["head"] = newTable("head")
+        project.set_font_metadata(font, "Regular")
+
+        self.assertRegex(font["name"].getDebugName(5), r"^Version [0-9]+\.[0-9]+$")
+        self.assertGreater(font["head"].fontRevision, 34.090087890625)
+        self.assertEqual(project.current_metadata_errors(font), [])
+
+        font["name"].setName("Version 0.0.1", 5, 3, 1, 0x409)
+        font["head"].fontRevision = 34.090087890625
+        self.assertEqual(project.current_metadata_errors(font), [
+            "Unexpected OpenType version string",
+            "Unexpected TrueType font revision",
+        ])
 
     def test_opentype_limit(self):
         self.assertEqual(project.MAX_GLYPHS, 65535)

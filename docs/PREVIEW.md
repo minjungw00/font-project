@@ -30,4 +30,4 @@ Windows WPF와 Linux Fontconfig의 별도 글꼴 모음에서 Munsa Mono 0.0.1�
 
 `manifest.json`에는 버전, 스타일별 글리프 수, 문자 및 IVS 수가 있습니다. `SHA256SUMS.txt`는 묶음 안의 글꼴과 문서를 대조하는 데 사용합니다. `sources.json`은 기반 글꼴과 아이콘 공급원의 버전과 체크섬을 기록합니다. `specimen.txt`에는 열 정렬과 아이콘 등을 확인할 수 있는 예문이 있습니다. `supported-characters.txt`에는 네 스타일이 공통으로 지원하는 코드 포인트 61,806개와 이체자 시퀀스 14,796개가 들어 있습니다.
 
-`LICENSES/`에는 기반 글꼴의 OFL 1.1과 아이콘별 저작권·라이선스 고지가 있습니다. `LICENSES/upstream/README.md`에서 출처와 버전을, `LICENSES/README.md`에서 Munsa Mono의 변경 내역을 확인할 수 있습니다.
+`LICENSES/OFL.txt`에는 Munsa Mono의 OFL 1.1 고지와 예약 글꼴 이름이 있습니다. `LICENSES/`에 기반 글꼴의 라이선스 원문과 아이콘별 고지도 동봉합니다. `LICENSES/upstream/README.md`에서 아이콘의 출처와 버전을, `LICENSES/README.md`에서 Munsa Mono의 변경 내역을 확인할 수 있습니다.

@@ -69,7 +69,7 @@ def package_preview(output):
         "specimen.txt": root / "tests/specimen.txt",
         "supported-characters.txt": root / "tests/supported-characters.txt",
         "LICENSES/README.md": root / "LICENSES/README.md",
-        "LICENSES/Sarasa-OFL.txt": root / "LICENSES/Sarasa-OFL.txt",
+        "LICENSES/Sarasa-OFL.txt": project.SARASA_LICENSE,
         "LICENSES/NerdFonts-SymbolsOnly-MIT.txt": project.VENDOR / "symbols/LICENSE",
     }
     files.update((f"fonts/{path.name}", path) for _, path in font_paths)
@@ -88,6 +88,9 @@ def package_preview(output):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
             files[name] = target
+        license_path = work / "LICENSES/OFL.txt"
+        license_path.write_text(project.font_license(), encoding="utf-8", newline="\n")
+        files["LICENSES/OFL.txt"] = license_path
 
         manifest = {
             "family": project.CONFIG["family"],
@@ -98,10 +101,8 @@ def package_preview(output):
         for style, source in font_paths:
             name = f"fonts/{source.name}"
             target = files[name]
-            project.verify(style, target)
+            project.verify(style, target, require_current=True)
             with TTFont(target, lazy=True) as font:
-                if font["name"].getDebugName(5) != f"Version {version}":
-                    raise RuntimeError(f"Unexpected font version: {source.name}")
                 glyphs = font["maxp"].numGlyphs
                 manifest["fonts"].append({
                     "file": name,
