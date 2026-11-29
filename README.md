@@ -1,19 +1,21 @@
 # Munsa (문사·文紗)
 
-**Munsa Mono**는 한국어·일본어·영어가 섞인 코드와 터미널 텍스트를 위한 오픈소스 고정폭 글꼴입니다. Iosevka와 Source Han Sans를 조합한 Sarasa Fixed J를 바탕으로, 다국어 문자와 Nerd Fonts 아이콘을 한 패밀리에서 제공합니다.
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-## 글꼴 사양
+**Munsa Mono** is an open-source monospaced font for code and terminal text that mixes Korean, Japanese, and English. It builds on Sarasa Fixed J, which combines Iosevka and Source Han Sans, and brings multilingual characters and Nerd Fonts icons into one font family. The name Munsa (文紗) reflects the idea of weaving characters from different languages and icons into a single typeface.
 
-- 영문과 전각 문자의 진행 폭은 각각 한 셀과 두 셀입니다. em dash는 한 셀이며, 코딩 연산자는 개별 문자로 표시됩니다.
-- 한글·가나·한자와 이체자 시퀀스(IVS)를 지원하며, 기본 한자에는 일본식 자형을 사용합니다.
-- Material Design Icons를 포함한 Nerd Fonts 아이콘을 제공합니다. 추가 아이콘의 진행 폭은 한 셀이며, 일반 아이콘의 윤곽은 셀 안에 맞춥니다. Powerline과 진행률 막대는 인접 셀과의 연결을 고려해 배치합니다.
-- Regular, Bold, Italic, Bold Italic 네 스타일로 구성됩니다.
+## Font features
 
-## 설치
+- Latin letters advance by one cell and fullwidth characters by two cells. The em dash takes one cell, and coding operators display as individual characters.
+- Supports Hangul, kana, Han characters, and ideographic variation sequences (IVS). Han characters use Japanese glyph forms by default.
+- Provides Nerd Fonts icons including Material Design Icons. Added icons advance by one cell. Standard icons fit within the cell, and Powerline separators and progress bars are positioned to connect across adjacent cells.
+- The four styles are Regular, Bold, Italic, and Bold Italic.
 
-GitHub Releases에서 ZIP을 내려받아 `fonts/`의 TTF 네 개를 설치하고, 앱의 글꼴 설정에서 **Munsa Mono**를 선택합니다. [최신 릴리스](https://github.com/minjungw00/font-project/releases/latest) · [설치 및 호환성 안내](docs/PREVIEW.md)
+## Installation
 
-## 소스에서 빌드 (Ubuntu / WSL)
+Download the ZIP from GitHub Releases and install the four TTF files in `fonts/`. Select **Munsa Mono** in your app’s font settings. [Latest release](https://github.com/minjungw00/font-project/releases/latest) · [Installation and compatibility guide (Korean)](docs/PREVIEW.md)
+
+## Build from source (Ubuntu / WSL)
 
 ```bash
 sudo apt update
@@ -29,13 +31,13 @@ for style in Regular Bold Italic 'Bold Italic'; do
 done
 ```
 
-빌드는 고정된 Sarasa Fixed J와 Symbols Nerd Font Mono를 사용합니다. fontTools로 원본의 중복 글리프와 미참조 글리프를 정리하고, 추가 아이콘의 윤곽을 셀에 맞춰 통합합니다. 문자 자형·메트릭·IVS·OpenType 조판 정보와 아이콘을 검증한 뒤 `dist/`에 개발용 TTF를 생성합니다. 개별 출력은 `python scripts/project.py verify --style Regular dist/munsamono-Regular.ttf`로 다시 검사할 수 있습니다.
+The build uses pinned versions of Sarasa Fixed J and Symbols Nerd Font Mono. It uses fontTools to consolidate duplicate glyphs, remove unreferenced glyphs, and fit added icon outlines to the cell. It checks character outlines, metrics, IVS mappings, OpenType layout, and icons before writing development TTF files to `dist/`. Run `python scripts/project.py verify --style Regular dist/munsamono-Regular.ttf` to verify an individual output file.
 
-- [설계와 빌드](docs/DESIGN.md)
-- [고정된 upstream 입력](config/sources.json)
-- [지원 문자 목록](tests/supported-characters.txt)
-- [렌더링 시험 텍스트](tests/specimen.txt)
+- [Design and build (Korean)](docs/DESIGN.md)
+- [Pinned sources](config/sources.json)
+- [Supported characters](tests/supported-characters.txt)
+- [Rendering specimen](tests/specimen.txt)
 
-## 라이선스
+## License
 
-프로젝트에서 작성한 빌드·검증·패키징 코드는 MIT 라이선스로 제공되며, 저작권자는 `minjungw00`입니다. 글꼴과 아이콘의 저작권 및 라이선스 고지는 별도로 제공됩니다. [빌드 코드 라이선스](LICENSE) · [글꼴과 아이콘 고지](LICENSES/README.md)
+The project’s build, validation, and packaging code is available under the MIT License. The copyright holder is `minjungw00`. Copyright and license notices for the fonts and icons accompany the distribution. [Build code license](LICENSE) · [Font and icon notices (Korean)](LICENSES/README.md)
