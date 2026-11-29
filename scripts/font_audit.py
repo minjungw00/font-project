@@ -79,7 +79,7 @@ def layout_data(font):
     return {tag: font.getTableData(tag) for tag in LAYOUT_TABLES if tag in font}
 
 
-def audit_source(base, result, expected_layout):
+def audit_source(base, result, expected_layout, *, replaced_icons=()):
     errors = []
     base_signature, result_signature = glyph_signatures(base), glyph_signatures(result)
     result_tables = {
@@ -93,7 +93,7 @@ def audit_source(base, result, expected_layout):
             target = mapping.get(cp)
             if target is None:
                 missing.add(cp)
-            elif base_signature(name) != result_signature(target):
+            elif cp not in replaced_icons and base_signature(name) != result_signature(target):
                 changed.add(cp)
     if missing:
         errors.append(f"Original codepoints lost ({len(missing)}): {format_codepoints(missing)}")
@@ -104,9 +104,10 @@ def audit_source(base, result, expected_layout):
     changed_ivs = actual.keys() ^ original.keys()
     for key in original.keys() & actual.keys():
         first, second = original[key], actual[key]
-        if (first is None) != (second is None) or (
-            first is not None and base_signature(first) != result_signature(second)
-        ):
+        if first is None:
+            if second is not None or key[0] in replaced_icons:
+                changed_ivs.add(key)
+        elif second is None or base_signature(first) != result_signature(second):
             changed_ivs.add(key)
     if changed_ivs:
         cp, selector = min(changed_ivs)

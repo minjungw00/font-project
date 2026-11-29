@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: sudo apt-get install -y libfreetype6
       - run: python -m pip install -r requirements.txt
       - run: python -m compileall -q scripts tests
       - run: python -m unittest discover -s tests -v
@@ -25,10 +26,11 @@ jobs:
           python-version: '3.12'
       - run: |
           sudo apt-get update
-          sudo apt-get install -y p7zip-full libharfbuzz-bin
+          sudo apt-get install -y p7zip-full libharfbuzz-bin libfreetype6
           python -m pip install -r requirements.txt
       - run: python scripts/project.py fetch
       - run: |
           for style in Regular Bold Italic 'Bold Italic'; do
             python scripts/project.py build --style "$style"
           done
+      - run: python scripts/package_preview.py

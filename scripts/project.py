@@ -14,11 +14,12 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 
 if __package__:
-    from . import font_audit, icons, optimize
+    from . import font_audit, icons, optimize, truetype
 else:
     import font_audit
     import icons
     import optimize
+    import truetype
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / "config/sources.json").read_text(encoding="utf-8"))
@@ -89,6 +90,10 @@ def normalized(s):
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+def font_filename(style):
+    return f"{normalized(CONFIG['family'])}-{style.replace(' ', '')}.ttf"
+
+
 def source_font(style):
     wanted = normalized("Sarasa Fixed J " + style)
     candidates = []
@@ -144,6 +149,7 @@ def inspect(style):
         missing = expected - existing
         optimize.compact(base)
         compacted = len(base.getGlyphOrder())
+        combined = compacted + len(missing) + len(icons.REPLACED_ICONS)
         print(json.dumps({
             "style": style,
             "source_glyphs": count,
@@ -157,9 +163,10 @@ def inspect(style):
             "donor_icon_codepoints": len(expected),
             "donor_material_design_codepoints": sum(is_mdi(cp) for cp in expected),
             "new_icon_codepoints": len(missing),
+            "adjusted_source_icon_codepoints": len(icons.REPLACED_ICONS),
             "distinct_donor_glyphs_for_new_icons": len({cmap(donor)[cp] for cp in missing}),
-            "combined_glyphs": compacted + len(missing),
-            "glyph_slots_remaining_after_merge": MAX_GLYPHS - compacted - len(missing),
+            "combined_glyphs": combined,
+            "glyph_slots_remaining_after_merge": MAX_GLYPHS - combined,
         }, ensure_ascii=False, indent=2))
 
 
@@ -168,7 +175,7 @@ def audit(base, result, donor, expected_layout):
     original, actual = cmap(base), cmap(result)
     expected = icon_set(donor)
     configured = {int(s, 16) for s in CONFIG["required_icons"]}
-    required = expected | configured
+    required = expected | configured | icons.REPLACED_ICONS
     cell = width(base, ord("A"))
     if not cell or base["head"].unitsPerEm != result["head"].unitsPerEm:
         errors.append("Invalid cell or changed unitsPerEm")
@@ -178,7 +185,10 @@ def audit(base, result, donor, expected_layout):
         return errors
     if result["maxp"].numGlyphs > MAX_GLYPHS:
         errors.append("OpenType glyph limit exceeded")
-    errors.extend(font_audit.audit_source(base, result, expected_layout))
+    bad_flags = [name for name, _, _ in truetype.overlap_corrections(result)]
+    if bad_flags:
+        errors.append(f"Misplaced OVERLAP_SIMPLE flags ({len(bad_flags)}): {', '.join(bad_flags[:5])}")
+    errors.extend(font_audit.audit_source(base, result, expected_layout, replaced_icons=icons.REPLACED_ICONS))
     missing_hangul = set(range(0xAC00, 0xD7A4)) - set(actual)
     if missing_hangul:
         errors.append(f"Hangul syllables missing: {len(missing_hangul)}")
@@ -190,7 +200,7 @@ def audit(base, result, donor, expected_layout):
     if absent:
         errors.append(f"Expected icon codepoints missing ({len(absent)}): {font_audit.format_codepoints(absent)}")
     glyf = result["glyf"]
-    added = expected - original.keys()
+    fitted_icons = (expected - original.keys()) | icons.REPLACED_ICONS
     height, origin = icons.vertical_cell(base)
     row_bottom, row_top = icons.row_bounds(base)
     vertical = result["vmtx"].metrics if "vmtx" in result else {}
@@ -198,10 +208,9 @@ def audit(base, result, donor, expected_layout):
     vertical_overhang, incorrect, cmap_mismatch = set(), set(), set()
     for table in optimize.unicode_tables(result):
         if table.format in (4, 12):
-            cmap_mismatch.update(cp for cp in added if (cp < 0xFFFF or table.format == 12)
+            cmap_mismatch.update(cp for cp in fitted_icons if (cp < 0xFFFF or table.format == 12)
                                  and table.cmap.get(cp) != actual.get(cp))
-    # Existing Sarasa icons are covered by source preservation checks.
-    for cp in added & actual.keys():
+    for cp in fitted_icons & actual.keys():
         glyph = glyf[actual[cp]]
         advance, left = result["hmtx"].metrics[actual[cp]]
         if advance != cell:
@@ -209,20 +218,23 @@ def audit(base, result, donor, expected_layout):
         if vertical.get(actual[cp]) != (height, origin - getattr(glyph, "yMax", 0)):
             bad_height.add(cp)
         if glyph.numberOfContours:
-            limit = icons.overhang_limit(cp, cell)
+            limit = icons.overhang_limit(cp, cell, base)
             right = left + glyph.xMax - glyph.xMin
             if left < -limit or right > cell + limit:
                 overhang.add(cp)
             if glyph.yMin < row_bottom or glyph.yMax > row_top:
                 vertical_overhang.add(cp)
         fitted = icons.icon_outline(base, donor, cp, cell)
+        flags = truetype.corrected_overlap_flags(fitted)
+        if flags is not None:
+            fitted.flags = flags
         if (font_audit.outline_data(glyph) != font_audit.outline_data(fitted)
                 or left != getattr(fitted, "xMin", 0)):
             incorrect.add(cp)
     for label, cps in [
         ("Icon advance mismatch", bad_width), ("Icon vertical metrics mismatch", bad_height),
         ("Icon overhang", overhang), ("Icon outside typographic row", vertical_overhang),
-        ("Icon differs from donor fit", incorrect),
+        ("Icon differs from intended fit", incorrect),
         ("Icon mappings disagree across Unicode cmaps", cmap_mismatch),
     ]:
         if cps:
@@ -256,6 +268,8 @@ def verify(style, output, expected_layout=None):
         count = result["maxp"].numGlyphs
         print(f"Result: {count} glyphs, {MAX_GLYPHS - count} slots remaining")
         print(f"Family: {result['name'].getBestFamilyName()}")
+        # Apply the same normalization to the in-memory source used for exact comparisons.
+        truetype.normalize_overlaps(base)
         errors = audit(base, result, donor, expected_layout)
         if result["name"].getBestFamilyName() != CONFIG["family"]:
             errors.append("Unexpected font family name")
@@ -266,7 +280,7 @@ def verify(style, output, expected_layout=None):
             errors.extend(font_audit.compare_shaping(base_path, output, base, result, CONFIG["shape_samples"]))
     if errors:
         raise RuntimeError("Font audit failed:\n- " + "\n- ".join(errors))
-    print("PASS: source outlines, metrics, IVS, layout, icon coverage and representative shaping")
+    print("PASS: source text outlines and metrics, IVS, layout, icon coverage, overlap flags and representative shaping")
 
 
 def rename_font(font, style):
@@ -292,7 +306,7 @@ def build(style):
     base_path = source_font(style)
     BUILD.mkdir(exist_ok=True)
     DIST.mkdir(exist_ok=True)
-    final = DIST / (normalized(CONFIG["family"]) + "-" + style.replace(" ", "") + ".ttf")
+    final = DIST / font_filename(style)
     if final.exists():
         raise RuntimeError(f"Move existing result before rebuilding: {final}")
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -302,7 +316,10 @@ def build(style):
             optimize.compact(font)
             print(f"{style}: reclaimed {original_count - len(font.getGlyphOrder())} glyph slots")
             layout = font_audit.layout_data(font)
-            icons.append_icons(font, donor, icon_set(donor) - cmap(font).keys(), width(font, ord("A")), MAX_GLYPHS)
+            fitted_icons = (icon_set(donor) - cmap(font).keys()) | icons.REPLACED_ICONS
+            icons.append_icons(font, donor, fitted_icons, width(font, ord("A")), MAX_GLYPHS)
+            corrected = truetype.normalize_overlaps(font)
+            print(f"{style}: normalized OVERLAP_SIMPLE in {corrected} glyphs")
             rename_font(font, style)
             font.save(candidate)
         verify(style, candidate, layout)

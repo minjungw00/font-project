@@ -1,9 +1,11 @@
 import unittest
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts import project
+from scripts import package_preview, project
 
 
 class ProjectTests(unittest.TestCase):
@@ -33,6 +35,20 @@ class ProjectTests(unittest.TestCase):
 
     def test_opentype_limit(self):
         self.assertEqual(project.MAX_GLYPHS, 65535)
+
+    def test_preview_archive_has_stable_order_and_timestamps(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a").write_bytes(b"first")
+            (root / "b").write_bytes(b"second")
+            files = {"z.txt": root / "b", "a.txt": root / "a"}
+            package_preview.write_archive(root / "first.zip", files)
+            package_preview.write_archive(root / "second.zip", dict(reversed(files.items())))
+            self.assertEqual((root / "first.zip").read_bytes(), (root / "second.zip").read_bytes())
+            with ZipFile(root / "first.zip") as archive:
+                self.assertEqual(archive.namelist(), ["a.txt", "z.txt"])
+                self.assertEqual(archive.getinfo("a.txt").date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(archive.read("z.txt"), b"second")
 
 
 if __name__ == "__main__":

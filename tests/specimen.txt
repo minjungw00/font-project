@@ -92,6 +92,17 @@ A󰍲日	|icon
 아래 줄을 프롬프트에 붙여넣고 좌우 방향키로 이동하며 영문·한글·한자·아이콘의 경계에서 커서 위치를 확인합니다.
 |A한B日󰍲C|
 
+[Windows Terminal 입력기 조합]
+Windows Terminal에서 Munsa Mono Regular를 선택하고, Bash에서 다음 줄을 실행합니다. 입력이 끝나면 Committed> 줄에 입력한 문자열이 표시됩니다.
+IFS= read -er -p 'IME> ' sample && printf 'Committed> |%s|\n' "$sample"
+
+영문 입력 상태에서 A B를 입력한 뒤 왼쪽 방향키를 두 번 눌러 커서를 A와 공백 사이에 놓습니다.
+Microsoft 한글 입력기의 두벌식 한글 모드에서 r, k를 눌러 가를 조합합니다. 일본어를 시험할 때는 Microsoft 일본어 입력기의 히라가나 로마자 입력에서 k, a를 눌러 か를 조합합니다.
+조합이 보이는 동안 B 앞 공백이 좁아지는지 확인합니다. 한글 시험에서는 오른쪽 방향키를 한 번 눌러 커서가 잠시 조합 글자의 시작 위치로 돌아갔다가 공백 뒤에 자리 잡는지 봅니다.
+조합을 확정하고 Committed> 줄이 나올 때까지 Enter를 누릅니다. 두 경우의 확정 문자열에는 B 앞에 반각 공백(U+0020)이 하나 있어야 합니다.
+Committed> |A가 B|
+Committed> |Aか B|
+
 [조합 문자와 이체자]
 혼용 줄은 앱에서 조판할 때 각 구분선과 문자의 위치를 비교하는 데 사용합니다.
 NFC |가각 한글| がぎぐ | Café | Ångström |
@@ -137,6 +148,12 @@ $ git diff --stat
 || 100% 완료 / 完了
 || spinner
 |AB| |A B| U+EC03 (cod-blank)
+
+[Windows Terminal 예약 문자 확인]
+||||||
+순서대로 U+EF1F, U+EF20, U+EF40, U+EF7F, U+EF80입니다.
+Windows Terminal 1.25.3131.0에서는 가운데 세 아이콘이 빈칸으로 표시됩니다.
+14:21   Oracle  DB 연결   │   DHL  배송 / 配送
 
 [Powerline 배경색 접합]
 Bash 또는 Zsh에서 아래 printf 예문을 실행합니다. 기호와 양옆의 배경색이 이어지고 글자 시작 위치가 유지되는지 확인합니다.

@@ -1,6 +1,6 @@
-# font-project
+# Munsa (문사·文紗)
 
-`Font Project Mono`는 한국어·일본어·영어가 섞인 코드와 터미널 텍스트를 위한 오픈소스 고정폭 글꼴입니다. Iosevka와 Source Han Sans를 조합한 Sarasa Fixed J를 바탕으로, 다국어 문자와 Nerd Fonts 아이콘을 한 패밀리에서 제공합니다.
+**Munsa Mono**는 한국어·일본어·영어가 섞인 코드와 터미널 텍스트를 위한 오픈소스 고정폭 글꼴입니다. Iosevka와 Source Han Sans를 조합한 Sarasa Fixed J를 바탕으로, 다국어 문자와 Nerd Fonts 아이콘을 한 패밀리에서 제공합니다.
 
 ## 글꼴 사양
 
@@ -11,13 +11,13 @@
 
 ## 개발 상태
 
-`Font Project Mono`는 임시 패밀리 이름입니다. 개발용 TTF로 Windows Terminal, VS Code, Chrome, Windows 메모장에서 대표 예문의 렌더링을 확인했습니다. 공개 릴리스 준비가 남아 있습니다. [알려진 애플리케이션 호환성 제한](docs/DESIGN.md#알려진-애플리케이션-호환성-제한)
+앱의 글꼴 설정에서 **Munsa Mono**를 선택합니다. 네 스타일을 묶은 로컬 검수용 ZIP을 만들 수 있습니다. [설치 및 검수 안내](docs/PREVIEW.md) · [알려진 애플리케이션 호환성 제한](docs/DESIGN.md#알려진-애플리케이션-호환성-제한)
 
 ## 시작하기 (Ubuntu / WSL)
 
 ```bash
 sudo apt update
-sudo apt install -y python3 python3-venv p7zip-full libharfbuzz-bin
+sudo apt install -y python3 python3-venv p7zip-full libharfbuzz-bin libfreetype6
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -29,9 +29,12 @@ for style in Regular Bold Italic 'Bold Italic'; do
 done
 ```
 
-빌드는 고정된 Sarasa Fixed J와 Symbols Nerd Font Mono를 사용합니다. fontTools로 원본의 중복 글리프와 미참조 글리프를 정리하고, 추가 아이콘의 윤곽을 셀에 맞춰 통합합니다. 원본 자형·메트릭·IVS·OpenType 조판 정보와 아이콘을 검증한 뒤 `dist/`에 개발용 TTF를 생성합니다. 개별 출력은 `python scripts/project.py verify --style Regular dist/fontprojectmono-Regular.ttf`로 다시 검사할 수 있습니다.
+빌드는 고정된 Sarasa Fixed J와 Symbols Nerd Font Mono를 사용합니다. fontTools로 원본의 중복 글리프와 미참조 글리프를 정리하고, 추가 아이콘의 윤곽을 셀에 맞춰 통합합니다. 문자 자형·메트릭·IVS·OpenType 조판 정보와 아이콘을 검증한 뒤 `dist/`에 개발용 TTF를 생성합니다. 개별 출력은 `python scripts/project.py verify --style Regular dist/munsamono-Regular.ttf`로 다시 검사할 수 있습니다.
 
 - [설계 및 작업 순서](docs/DESIGN.md)
 - [고정된 upstream 입력](config/sources.json)
-- [라이선스 관리](LICENSES/README.md)
 - [렌더링 시험 텍스트](tests/specimen.txt)
+
+## 라이선스
+
+프로젝트에서 작성한 빌드·검증·패키징 코드는 MIT 라이선스로 제공되며, 저작권자는 `minjungw00`입니다. 글꼴과 아이콘의 저작권 및 라이선스 고지는 별도로 제공됩니다. [빌드 코드 라이선스](LICENSE) · [글꼴과 아이콘 고지](LICENSES/README.md)
